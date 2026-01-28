@@ -6,6 +6,7 @@ import {
   Modal,
   Alert,
   StyleSheet,
+  Linking,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useState, useMemo, useCallback } from "react";
@@ -90,9 +91,14 @@ export default function DispatchDetailScreen() {
             <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
           </TouchableOpacity>
           <Text className="text-lg font-semibold text-foreground">配車詳細</Text>
-          <TouchableOpacity onPress={handleDelete} className="p-2">
-            <IconSymbol name="trash.fill" size={24} color={colors.error} />
-          </TouchableOpacity>
+          <View className="flex-row">
+            <TouchableOpacity onPress={() => router.push(`/dispatch/edit/${id}`)} className="p-2">
+              <IconSymbol name="pencil" size={24} color={colors.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleDelete} className="p-2">
+              <IconSymbol name="trash.fill" size={24} color={colors.error} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
@@ -153,10 +159,13 @@ export default function DispatchDetailScreen() {
                 <View className="flex-1">
                   <Text className="text-foreground font-medium">{customer?.name || '未設定'}</Text>
                   {customer?.phone && (
-                    <View className="flex-row items-center mt-1">
-                      <IconSymbol name="phone.fill" size={14} color={colors.muted} />
-                      <Text className="text-sm text-muted ml-1">{customer.phone}</Text>
-                    </View>
+                    <TouchableOpacity
+                      onPress={() => Linking.openURL(`tel:${customer.phone.replace(/-/g, '')}`)}
+                      className="flex-row items-center mt-1"
+                    >
+                      <IconSymbol name="phone.fill" size={14} color={colors.primary} />
+                      <Text className="text-sm text-primary ml-1 underline">{customer.phone}</Text>
+                    </TouchableOpacity>
                   )}
                 </View>
               </View>
@@ -175,6 +184,13 @@ export default function DispatchDetailScreen() {
                   </View>
                   <View className="flex-1">
                     <Text className="text-foreground font-medium">{driver.name}</Text>
+                    <TouchableOpacity
+                      onPress={() => Linking.openURL(`tel:${driver.phone.replace(/-/g, '')}`)}
+                      className="flex-row items-center mt-1"
+                    >
+                      <IconSymbol name="phone.fill" size={12} color={colors.primary} />
+                      <Text className="text-sm text-primary ml-1 underline">{driver.phone}</Text>
+                    </TouchableOpacity>
                     <View className="flex-row items-center mt-1">
                       <Text className="text-sm text-muted">{driver.vehicle.model}</Text>
                       <Text className="text-sm text-muted mx-1">•</Text>
@@ -210,14 +226,30 @@ export default function DispatchDetailScreen() {
                 <View className="flex-1">
                   <View className="mb-4">
                     <Text className="text-xs text-muted mb-1">出発地</Text>
-                    <Text className="text-foreground">{dispatch.pickup.address}</Text>
+                    <TouchableOpacity
+                      onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(dispatch.pickup.address)}`)}
+                    >
+                      <Text className="text-primary underline">{dispatch.pickup.address}</Text>
+                    </TouchableOpacity>
                   </View>
                   <View>
                     <Text className="text-xs text-muted mb-1">目的地</Text>
-                    <Text className="text-foreground">{dispatch.dropoff.address}</Text>
+                    <TouchableOpacity
+                      onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(dispatch.dropoff.address)}`)}
+                    >
+                      <Text className="text-primary underline">{dispatch.dropoff.address}</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               </View>
+              {/* ルート検索ボタン */}
+              <TouchableOpacity
+                onPress={() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(dispatch.pickup.address)}&destination=${encodeURIComponent(dispatch.dropoff.address)}`)}
+                className="mt-3 flex-row items-center justify-center bg-primary/10 py-2 rounded-lg"
+              >
+                <IconSymbol name="arrow.triangle.turn.up.right.diamond.fill" size={16} color={colors.primary} />
+                <Text className="text-primary font-medium ml-2">ルート案内を開く</Text>
+              </TouchableOpacity>
             </View>
 
             {/* Notes */}

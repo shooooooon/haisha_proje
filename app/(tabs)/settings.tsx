@@ -1,5 +1,6 @@
 import { Text, View, TouchableOpacity, ScrollView, Switch, Alert, StyleSheet } from "react-native";
 import { useState } from "react";
+import { useRouter } from "expo-router";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { IconSymbol } from "@/components/ui/icon-symbol";
@@ -7,8 +8,9 @@ import { useData } from "@/lib/data-context";
 import { useColors } from "@/hooks/use-colors";
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const colors = useColors();
-  const { user, logout } = useData();
+  const { user, logout, customers } = useData();
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [reminderEnabled, setReminderEnabled] = useState(true);
@@ -175,8 +177,15 @@ export default function SettingsScreen() {
 
           {/* Data Section */}
           <View className="mb-6">
-            <Text className="text-sm font-medium text-muted mb-2 uppercase">データ</Text>
+            <Text className="text-sm font-medium text-muted mb-2 uppercase">データ管理</Text>
             <View className="bg-surface rounded-xl px-4 border border-border">
+              <SettingItem
+                icon="person.2.fill"
+                title="顧客管理"
+                subtitle={`${customers.length}件の顧客を管理`}
+                onPress={() => router.push('/customers')}
+              />
+
               <SettingItem
                 icon="arrow.right"
                 title="データのエクスポート"

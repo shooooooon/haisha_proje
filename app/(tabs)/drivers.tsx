@@ -1,4 +1,4 @@
-import { Text, View, TouchableOpacity, FlatList, TextInput, Modal, StyleSheet } from "react-native";
+import { Text, View, TouchableOpacity, FlatList, TextInput, Modal, StyleSheet, Alert, Linking } from "react-native";
 import { useState, useMemo, useCallback } from "react";
 
 import { ScreenContainer } from "@/components/screen-container";
@@ -14,13 +14,20 @@ import {
 
 export default function DriversScreen() {
   const colors = useColors();
-  const { drivers, addDriver, updateDriverStatus, deleteDriver } = useData();
+  const { drivers, addDriver, updateDriver, updateDriverStatus, deleteDriver } = useData();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [newDriver, setNewDriver] = useState({
+    name: '',
+    phone: '',
+    plate: '',
+    model: '',
+  });
+  const [editDriver, setEditDriver] = useState({
     name: '',
     phone: '',
     plate: '',
@@ -63,9 +70,56 @@ export default function DriversScreen() {
     setShowAddModal(false);
   }, [newDriver, addDriver]);
 
-  const handleDeleteDriver = useCallback(async (id: string) => {
-    await deleteDriver(id);
+  const handleDeleteDriver = useCallback((driver: Driver) => {
+    Alert.alert(
+      'ドライバーを削除',
+      `${driver.name}を削除してもよろしいですか？`,
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '削除',
+          style: 'destructive',
+          onPress: async () => {
+            await deleteDriver(driver.id);
+            setShowStatusModal(false);
+            setSelectedDriver(null);
+          },
+        },
+      ]
+    );
   }, [deleteDriver]);
+
+  const handleEditDriver = useCallback((driver: Driver) => {
+    setEditDriver({
+      name: driver.name,
+      phone: driver.phone,
+      plate: driver.vehicle.plate,
+      model: driver.vehicle.model,
+    });
+    setShowStatusModal(false);
+    setShowEditModal(true);
+  }, []);
+
+  const handleSaveEdit = useCallback(async () => {
+    if (!selectedDriver || !editDriver.name.trim() || !editDriver.phone.trim()) return;
+
+    await updateDriver({
+      ...selectedDriver,
+      name: editDriver.name.trim(),
+      phone: editDriver.phone.trim(),
+      vehicle: {
+        plate: editDriver.plate.trim() || '未登録',
+        model: editDriver.model.trim() || '未登録',
+      },
+    });
+
+    setShowEditModal(false);
+    setSelectedDriver(null);
+  }, [selectedDriver, editDriver, updateDriver]);
+
+  const handleCallDriver = useCallback((phone: string) => {
+    Linking.openURL(`tel:${phone.replace(/-/g, '')}`);
+  }, []);
 
   const renderDriverItem = ({ item }: { item: Driver }) => (
     <TouchableOpacity
@@ -85,10 +139,13 @@ export default function DriversScreen() {
         </View>
         <View className="flex-1">
           <Text className="text-foreground font-semibold text-base">{item.name}</Text>
-          <View className="flex-row items-center mt-1">
-            <IconSymbol name="phone.fill" size={12} color={colors.muted} />
-            <Text className="text-sm text-muted ml-1">{item.phone}</Text>
-          </View>
+          <TouchableOpacity
+            onPress={() => handleCallDriver(item.phone)}
+            className="flex-row items-center mt-1"
+          >
+            <IconSymbol name="phone.fill" size={12} color={colors.primary} />
+            <Text className="text-sm text-primary ml-1 underline">{item.phone}</Text>
+          </TouchableOpacity>
           <View className="flex-row items-center mt-1">
             <IconSymbol name="car.fill" size={12} color={colors.muted} />
             <Text className="text-sm text-muted ml-1">
@@ -208,10 +265,10 @@ export default function DriversScreen() {
         >
           <View className="bg-background rounded-2xl p-6 mx-6 w-full max-w-sm">
             <Text className="text-xl font-bold text-foreground mb-2">
-              ステータス変更
+              {selectedDriver?.name}
             </Text>
-            <Text className="text-muted mb-4">{selectedDriver?.name}</Text>
-            
+            <Text className="text-muted mb-4">ステータスを選択</Text>
+
             <View className="gap-2">
               {statusOptions.map((status) => (
                 <TouchableOpacity
@@ -241,6 +298,24 @@ export default function DriversScreen() {
                   )}
                 </TouchableOpacity>
               ))}
+            </View>
+
+            {/* 編集・削除ボタン */}
+            <View className="flex-row gap-3 mt-4 pt-4 border-t border-border">
+              <TouchableOpacity
+                onPress={() => selectedDriver && handleEditDriver(selectedDriver)}
+                className="flex-1 flex-row items-center justify-center py-3 rounded-xl bg-primary/10"
+              >
+                <IconSymbol name="pencil" size={16} color={colors.primary} />
+                <Text className="text-primary font-medium ml-2">編集</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => selectedDriver && handleDeleteDriver(selectedDriver)}
+                className="flex-1 flex-row items-center justify-center py-3 rounded-xl bg-error/10"
+              >
+                <IconSymbol name="trash.fill" size={16} color={colors.error} />
+                <Text className="text-error font-medium ml-2">削除</Text>
+              </TouchableOpacity>
             </View>
 
             <TouchableOpacity
@@ -332,6 +407,90 @@ export default function DriversScreen() {
                 disabled={!newDriver.name || !newDriver.phone}
               >
                 <Text className="text-background font-medium">登録</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      {/* Edit Driver Modal */}
+      <Modal
+        visible={showEditModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowEditModal(false)}
+      >
+        <View className="flex-1 bg-black/50 justify-end">
+          <View className="bg-background rounded-t-3xl p-6">
+            <Text className="text-xl font-bold text-foreground mb-4">
+              ドライバー情報を編集
+            </Text>
+
+            <View className="gap-4">
+              <View>
+                <Text className="text-sm text-muted mb-1">名前 *</Text>
+                <TextInput
+                  className="bg-surface border border-border rounded-xl px-4 py-3 text-foreground"
+                  placeholder="山田 太郎"
+                  placeholderTextColor={colors.muted}
+                  value={editDriver.name}
+                  onChangeText={(text) => setEditDriver({ ...editDriver, name: text })}
+                  returnKeyType="next"
+                />
+              </View>
+
+              <View>
+                <Text className="text-sm text-muted mb-1">電話番号 *</Text>
+                <TextInput
+                  className="bg-surface border border-border rounded-xl px-4 py-3 text-foreground"
+                  placeholder="090-1234-5678"
+                  placeholderTextColor={colors.muted}
+                  value={editDriver.phone}
+                  onChangeText={(text) => setEditDriver({ ...editDriver, phone: text })}
+                  keyboardType="phone-pad"
+                  returnKeyType="next"
+                />
+              </View>
+
+              <View>
+                <Text className="text-sm text-muted mb-1">車両番号</Text>
+                <TextInput
+                  className="bg-surface border border-border rounded-xl px-4 py-3 text-foreground"
+                  placeholder="品川 300 あ 1234"
+                  placeholderTextColor={colors.muted}
+                  value={editDriver.plate}
+                  onChangeText={(text) => setEditDriver({ ...editDriver, plate: text })}
+                  returnKeyType="next"
+                />
+              </View>
+
+              <View>
+                <Text className="text-sm text-muted mb-1">車種</Text>
+                <TextInput
+                  className="bg-surface border border-border rounded-xl px-4 py-3 text-foreground"
+                  placeholder="トヨタ クラウン"
+                  placeholderTextColor={colors.muted}
+                  value={editDriver.model}
+                  onChangeText={(text) => setEditDriver({ ...editDriver, model: text })}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSaveEdit}
+                />
+              </View>
+            </View>
+
+            <View className="flex-row gap-3 mt-6">
+              <TouchableOpacity
+                onPress={() => setShowEditModal(false)}
+                className="flex-1 py-4 rounded-xl border border-border items-center"
+              >
+                <Text className="text-foreground font-medium">キャンセル</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleSaveEdit}
+                className="flex-1 py-4 rounded-xl bg-primary items-center"
+                style={{ opacity: editDriver.name && editDriver.phone ? 1 : 0.5 }}
+                disabled={!editDriver.name || !editDriver.phone}
+              >
+                <Text className="text-background font-medium">保存</Text>
               </TouchableOpacity>
             </View>
           </View>
